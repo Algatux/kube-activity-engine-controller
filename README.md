@@ -1,121 +1,272 @@
-# kubeactivityengine
-// TODO(user): Add simple overview of use/purpose
+# KubeActivityEngine
 
-## Description
-// TODO(user): An in-depth paragraph about your project and overview of use
+A Kubernetes operator for managing Activity resources with distributed worker execution tracking.
 
-## Getting Started
+## Overview
 
-### Prerequisites
-- go version v1.24.0+
-- docker version 17.03+.
-- kubectl version v1.11.3+.
-- Access to a Kubernetes v1.11.3+ cluster.
+KubeActivityEngine is a Kubernetes controller that manages custom `Activity` resources. It provides a framework for orchestrating activities with configurable inputs and tracking the status of multiple workers executing those activities. The operator maintains state information for each worker (READY, RUNNING, COMPLETED, FAILED) and provides a declarative way to manage distributed activity execution in Kubernetes clusters.
 
-### To Deploy on the cluster
-**Build and push your image to the location specified by `IMG`:**
+## Features
 
-```sh
-make docker-build docker-push IMG=<some-registry>/kubeactivityengine:tag
-```
+- **Custom Resource Definition (CRD)**: Define activities as Kubernetes resources
+- **Worker Status Tracking**: Monitor the state of multiple workers processing activities
+- **Configurable Inputs**: Pass key-value input parameters to activities
+- **Kubernetes-Native**: Built using the Kubebuilder framework with full Kubernetes API integration
+- **Status Conditions**: Track activity lifecycle with standard Kubernetes condition types
+- **RBAC Support**: Fine-grained access control with admin, editor, and viewer roles
 
-**NOTE:** This image ought to be published in the personal registry you specified.
-And it is required to have access to pull the image from the working environment.
-Make sure you have the proper permission to the registry if the above commands don’t work.
+## Architecture
 
-**Install the CRDs into the cluster:**
+The operator watches for `Activity` custom resources and manages their lifecycle. Each Activity resource contains:
+
+- **Spec**: Desired state including activity name and input parameters
+- **Status**: Observed state with worker statuses and conditions
+
+### Activity States
+
+Workers can be in one of four states:
+- `READY`: Worker is prepared to execute
+- `RUNNING`: Worker is currently executing
+- `COMPLETED`: Worker successfully completed execution
+- `FAILED`: Worker encountered an error
+
+## Prerequisites
+
+- Go version v1.24.0+
+- Docker version 17.03+
+- kubectl version v1.11.3+
+- Access to a Kubernetes v1.11.3+ cluster
+
+## Installation
+
+### Quick Start
+
+1. **Install the CRDs into your cluster:**
 
 ```sh
 make install
 ```
 
-**Deploy the Manager to the cluster with the image specified by `IMG`:**
+2. **Build and push the operator image:**
 
 ```sh
-make deploy IMG=<some-registry>/kubeactivityengine:tag
+make docker-build docker-push IMG=<your-registry>/kubeactivityengine:tag
 ```
 
-> **NOTE**: If you encounter RBAC errors, you may need to grant yourself cluster-admin
-privileges or be logged in as admin.
-
-**Create instances of your solution**
-You can apply the samples (examples) from the config/sample:
+3. **Deploy the operator:**
 
 ```sh
-kubectl apply -k config/samples/
+make deploy IMG=<your-registry>/kubeactivityengine:tag
 ```
 
->**NOTE**: Ensure that the samples has default values to test it out.
+> **Note**: If you encounter RBAC errors, ensure you have cluster-admin privileges or are logged in as admin.
 
-### To Uninstall
-**Delete the instances (CRs) from the cluster:**
+### Deploy Using Pre-built Manifests
 
-```sh
-kubectl delete -k config/samples/
-```
-
-**Delete the APIs(CRDs) from the cluster:**
-
-```sh
-make uninstall
-```
-
-**UnDeploy the controller from the cluster:**
-
-```sh
-make undeploy
-```
-
-## Project Distribution
-
-Following the options to release and provide this solution to the users.
-
-### By providing a bundle with all YAML files
-
-1. Build the installer for the image built and published in the registry:
-
-```sh
-make build-installer IMG=<some-registry>/kubeactivityengine:tag
-```
-
-**NOTE:** The makefile target mentioned above generates an 'install.yaml'
-file in the dist directory. This file contains all the resources built
-with Kustomize, which are necessary to install this project without its
-dependencies.
-
-2. Using the installer
-
-Users can just run 'kubectl apply -f <URL for YAML BUNDLE>' to install
-the project, i.e.:
+You can also deploy using the bundled YAML installer:
 
 ```sh
 kubectl apply -f https://raw.githubusercontent.com/<org>/kubeactivityengine/<tag or branch>/dist/install.yaml
 ```
 
-### By providing a Helm Chart
+## Usage
 
-1. Build the chart using the optional helm plugin
+### Creating an Activity
+
+Create an Activity resource with the following manifest:
+
+```yaml
+apiVersion: kube-activity-engine.algatux.dev/v1beta1
+kind: Activity
+metadata:
+  name: my-activity
+spec:
+  name: "data-processing-task"
+  inputs:
+    dataset: "production-data"
+    batch-size: "1000"
+    region: "us-west-2"
+```
+
+Apply the resource:
+
+```sh
+kubectl apply -f activity.yaml
+```
+
+### Viewing Activities
+
+List all activities:
+
+```sh
+kubectl get activities
+```
+
+View detailed information:
+
+```sh
+kubectl describe activity my-activity
+```
+
+### Checking Worker Status
+
+Monitor the status of workers processing your activity:
+
+```sh
+kubectl get activity my-activity -o jsonpath='{.status.workersStatus}'
+```
+
+### Sample Activities
+
+Apply the provided sample activities:
+
+```sh
+kubectl apply -k config/samples/
+```
+
+## Development
+
+### Running Tests
+
+Run the controller tests:
+
+```sh
+make test
+```
+
+### Running Locally
+
+Run the controller locally against your configured Kubernetes cluster:
+
+```sh
+make run
+```
+
+### Generating Code
+
+After modifying the API types, regenerate the code:
+
+```sh
+make generate
+make manifests
+```
+
+## Uninstallation
+
+1. **Delete Activity instances:**
+
+```sh
+kubectl delete -k config/samples/
+```
+
+2. **Remove the operator:**
+
+```sh
+make undeploy
+```
+
+3. **Uninstall CRDs:**
+
+```sh
+make uninstall
+```
+
+## Distribution Options
+
+### YAML Bundle
+
+Generate a complete installation bundle:
+
+```sh
+make build-installer IMG=<your-registry>/kubeactivityengine:tag
+```
+
+This creates `dist/install.yaml` with all necessary resources.
+
+### Helm Chart
+
+Generate a Helm chart for the operator:
 
 ```sh
 kubebuilder edit --plugins=helm/v1-alpha
 ```
 
-2. See that a chart was generated under 'dist/chart', and users
-can obtain this solution from there.
+The chart will be available in `dist/chart/`. Use `--force` flag when updating if webhooks are added.
 
-**NOTE:** If you change the project, you need to update the Helm Chart
-using the same command above to sync the latest changes. Furthermore,
-if you create webhooks, you need to use the above command with
-the '--force' flag and manually ensure that any custom configuration
-previously added to 'dist/chart/values.yaml' or 'dist/chart/manager/manager.yaml'
-is manually re-applied afterwards.
+## Project Structure
+
+```
+├── api/v1beta1/              # API definitions
+│   └── activity_types.go     # Activity CRD types
+├── internal/controller/       # Controller implementations
+│   └── activity_controller.go # Activity reconciler
+├── config/                    # Kubernetes manifests
+│   ├── crd/                  # CRD definitions
+│   ├── rbac/                 # RBAC configurations
+│   ├── samples/              # Example resources
+│   └── manager/              # Controller deployment
+└── cmd/                       # Application entrypoint
+```
+
+## RBAC Roles
+
+The operator provides three predefined roles:
+
+- **activity-admin-role**: Full access to Activity resources
+- **activity-editor-role**: Create, update, and delete activities
+- **activity-viewer-role**: Read-only access to activities
 
 ## Contributing
-// TODO(user): Add detailed information on how you would like others to contribute to this project
 
-**NOTE:** Run `make help` for more information on all potential `make` targets
+We welcome contributions! To contribute:
 
-More information can be found via the [Kubebuilder Documentation](https://book.kubebuilder.io/introduction.html)
+1. Fork the repository
+2. Create a feature branch (`git checkout -b feature/amazing-feature`)
+3. Make your changes and add tests
+4. Run tests and ensure they pass (`make test`)
+5. Commit your changes (`git commit -m 'Add amazing feature'`)
+6. Push to the branch (`git push origin feature/amazing-feature`)
+7. Open a Pull Request
+
+Please ensure your code follows the project's coding standards and includes appropriate tests.
+
+### Development Guidelines
+
+- Follow Go best practices and conventions
+- Add unit tests for new functionality
+- Update documentation for user-facing changes
+- Run `make help` to see all available make targets
+
+## Monitoring
+
+The operator exposes Prometheus metrics at `/metrics` endpoint. Deploy the ServiceMonitor to scrape metrics:
+
+```sh
+kubectl apply -k config/prometheus/
+```
+
+## Troubleshooting
+
+### Common Issues
+
+**RBAC Permission Errors**
+- Ensure you have cluster-admin privileges
+- Verify service account has proper RBAC bindings
+
+**CRD Installation Fails**
+- Check that kubectl has access to the cluster
+- Verify API server is reachable
+
+**Operator Pod Not Starting**
+- Check image pull secrets are configured
+- Verify image registry is accessible
+- Review pod logs: `kubectl logs -n kubeactivityengine-system deployment/kubeactivityengine-controller-manager`
+
+## Resources
+
+- [Kubebuilder Documentation](https://book.kubebuilder.io/introduction.html)
+- [Kubernetes API Conventions](https://github.com/kubernetes/community/blob/master/contributors/devel/sig-architecture/api-conventions.md)
+- [Controller Runtime](https://github.com/kubernetes-sigs/controller-runtime)
 
 ## License
 
@@ -132,4 +283,3 @@ distributed under the License is distributed on an "AS IS" BASIS,
 WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
-
