@@ -1,0 +1,11 @@
+apiVersion: kube-activity-engine.algatux.dev/v1beta1
+kind: Activity
+metadata:
+  labels:
+    app.kubernetes.io/name: kubeactivityengine
+    app.kubernetes.io/managed-by: kustomize
+  name: activity-sample
+spec:
+  name: "test-activity"
+  inputs:
+    test: yeah
