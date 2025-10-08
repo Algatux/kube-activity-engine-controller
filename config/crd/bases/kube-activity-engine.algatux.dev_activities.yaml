@@ -42,28 +42,16 @@ spec:
               inputs:
                 additionalProperties:
                   type: string
+                default: {}
                 type: object
-              name:
+              type:
                 type: string
             required:
-            - name
+            - type
             type: object
           status:
             description: status defines the observed state of Activity
             properties:
-              WorkersStatus:
-                additionalProperties:
-                  properties:
-                    name:
-                      type: string
-                    status:
-                      type: string
-                  required:
-                  - name
-                  - status
-                  type: object
-                description: ActivityWorkerStatuses
-                type: object
               conditions:
                 description: |-
                   conditions represent the current state of the Activity resource.
@@ -133,6 +121,19 @@ spec:
                 x-kubernetes-list-map-keys:
                 - type
                 x-kubernetes-list-type: map
+              workersStatus:
+                additionalProperties:
+                  properties:
+                    id:
+                      type: string
+                    status:
+                      type: string
+                  required:
+                  - id
+                  - status
+                  type: object
+                description: ActivityWorkerStatuses
+                type: object
             type: object
         required:
         - spec

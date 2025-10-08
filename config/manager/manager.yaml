@@ -5,13 +5,13 @@ metadata:
     control-plane: controller-manager
     app.kubernetes.io/name: kubeactivityengine
     app.kubernetes.io/managed-by: kustomize
-  name: system
+  name: activity-engine
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: controller-manager
-  namespace: system
+  namespace: activity-engine
   labels:
     control-plane: controller-manager
     app.kubernetes.io/name: kubeactivityengine

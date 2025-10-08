@@ -17,24 +17,23 @@ limitations under the License.
 package v1beta1
 
 import (
+	"algatux.dev/kube-activity-engine/api/v1beta1/states"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-)
-
-const (
-	READY     ActivityWorkerState = "READY"
-	RUNNING   ActivityWorkerState = "RUNNING"
-	COMPLETED ActivityWorkerState = "COMPLETED"
-	FAILED    ActivityWorkerState = "FAILED"
 )
 
 type ActivityInputs map[string]string
 type ActivityWorkersStatus map[string]ActivityWorkerStatus
-type ActivityWorkerState string
 
 type ActivityWorkerStatus struct {
-	Name   string              `json:"name"`
-	Status ActivityWorkerState `json:"status"`
+	Id     string                     `json:"id"`
+	Status states.ActivityWorkerState `json:"status"`
 }
+
+type ActivityType string
+
+const (
+	ActivityTypeScript ActivityType = "SCRIPT"
+)
 
 // ActivitySpec defines the desired state of Activity
 type ActivitySpec struct {
@@ -42,7 +41,9 @@ type ActivitySpec struct {
 	// The following markers will use OpenAPI v3 schema to validate the value
 	// More info: https://book.kubebuilder.io/reference/markers/crd-validation.html
 
-	Name   string         `json:"name"`
+	Type ActivityType `json:"type"`
+	// +optional
+	// +kubebuilder:default={}
 	Inputs ActivityInputs `json:"inputs,omitempty"`
 }
 
@@ -70,11 +71,6 @@ type ActivityStatus struct {
 
 	// ActivityWorkerStatuses
 	WorkersStatus ActivityWorkersStatus `json:"workersStatus,omitempty"`
-}
-
-func (as *ActivityStatus) ChangeCondition(conditionName string, status metav1.ConditionStatus, reason string, message string) {
-	condition := metav1.Condition{Type: conditionName, Status: status, Reason: reason, Message: message, LastTransitionTime: metav1.Now()}
-	as.Conditions = append([]metav1.Condition{condition}, as.Conditions...)
 }
 
 // +kubebuilder:object:root=true

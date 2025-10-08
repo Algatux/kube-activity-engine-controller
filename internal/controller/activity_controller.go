@@ -18,17 +18,21 @@ package controller
 
 import (
 	"context"
+	"errors"
 
+	"algatux.dev/kube-activity-engine/internal/exceptions"
+	"algatux.dev/kube-activity-engine/internal/state_machine"
+	"algatux.dev/kube-activity-engine/internal/state_machine/transitions"
+	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 
 	"algatux.dev/kube-activity-engine/api/v1beta1"
-	kubeactivityenginev1beta1 "algatux.dev/kube-activity-engine/api/v1beta1"
 )
 
-// ActivityReconciler reconciles a Activity object
+// ActivityReconciler reconciles an Activity object
 type ActivityReconciler struct {
 	client.Client
 	Scheme *runtime.Scheme
@@ -50,21 +54,70 @@ type ActivityReconciler struct {
 func (r *ActivityReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	_ = logf.FromContext(ctx)
 
-	activity := v1beta1.Activity{}
-	err := r.Client.Get(ctx, req.NamespacedName, &activity)
+	activity := &v1beta1.Activity{}
+	err := r.Get(ctx, req.NamespacedName, activity)
 	if err != nil {
-		ctrl.Log.Error(err, "error retrieving activity", "NamespacedName", req.NamespacedName)
+		ctrl.Log.Error(err, "unable to fetch Activity")
+		// we'll ignore not-found errors, since they can't be fixed by an immediate
+		// requeue (we'll need to wait for a new notification), and we can get them
+		// on deleted requests.
+
+		return ctrl.Result{}, client.IgnoreNotFound(err)
 	}
 
-	ctrl.Log.Info("Resource", "activity", activity)
+	printActivityInfo(activity)
 
-	return ctrl.Result{}, nil
+	var res ctrl.Result
+
+	var handler transitions.ActivityStateTransitionHandler
+	handler, err = state_machine.RetrieveTransitionHandler(activity, &r.Client)
+	if err != nil {
+		var noHandlerErr *exceptions.NoHandlerError
+		if errors.As(err, &noHandlerErr) {
+			ctrl.Log.Info("No transition handler selectable")
+			return ctrl.Result{}, nil
+		}
+	}
+
+	ctrl.Log.Info("Handler selected", "handler", handler.Name())
+
+	res, err = handler.Change(activity)
+	if err != nil {
+		return res, err
+	}
+
+	return res, r.Status().Update(ctx, activity)
+
+}
+
+func printActivityInfo(activity *v1beta1.Activity) {
+	var lastCondition v1.Condition
+	if len(activity.Status.Conditions) > 0 {
+		lastCondition = activity.Status.Conditions[len(activity.Status.Conditions)-1]
+	} else {
+		lastCondition = v1.Condition{}
+	}
+
+	ctrl.Log.Info(
+		"Activity",
+		"Name", activity.GetName(),
+		"Type", activity.Spec.Type,
+		"Namespace", activity.Namespace,
+		"CreatedAt", activity.GetCreationTimestamp().Time.UTC().Format("2006-01-02T15:04:05Z"),
+		"LastCondition", map[string]any{
+			"Type":               lastCondition.Type,
+			"Status":             lastCondition.Status,
+			"LastTransitionTime": lastCondition.LastTransitionTime.Time.UTC().Format("2006-01-02T15:04:05Z"),
+			"Reason":             lastCondition.Reason,
+			"Message":            lastCondition.Message,
+		},
+	)
 }
 
 // SetupWithManager sets up the controller with the Manager.
 func (r *ActivityReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&kubeactivityenginev1beta1.Activity{}).
+		For(&v1beta1.Activity{}).
 		Named("activity").
 		Complete(r)
 }

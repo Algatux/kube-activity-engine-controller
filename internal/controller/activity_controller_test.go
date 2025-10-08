@@ -38,7 +38,7 @@ var _ = Describe("Activity Controller", func() {
 
 		typeNamespacedName := types.NamespacedName{
 			Name:      resourceName,
-			Namespace: "default", // TODO(user):Modify as needed
+			Namespace: "default",
 		}
 		activity := &kubeactivityenginev1beta1.Activity{}
 
@@ -52,7 +52,7 @@ var _ = Describe("Activity Controller", func() {
 						Namespace: "default",
 					},
 					Spec: kubeactivityenginev1beta1.ActivitySpec{
-						Name:   "test",
+						Type:   "test",
 						Inputs: map[string]string{},
 					},
 				}
@@ -69,6 +69,7 @@ var _ = Describe("Activity Controller", func() {
 			By("Cleanup the specific resource instance Activity")
 			Expect(k8sClient.Delete(ctx, resource)).To(Succeed())
 		})
+
 		It("should successfully reconcile the resource", func() {
 			By("Reconciling the created resource")
 			controllerReconciler := &ActivityReconciler{

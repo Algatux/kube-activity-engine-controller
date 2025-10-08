@@ -1,11 +1,17 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  labels:
+    kubernetes.io/metadata.name: activity-engine
+  name: activity-engine
+---
 apiVersion: kube-activity-engine.algatux.dev/v1beta1
 kind: Activity
 metadata:
   labels:
     app.kubernetes.io/name: kubeactivityengine
     app.kubernetes.io/managed-by: kustomize
-  name: activity-sample
+  name: eded9d01-659f-47ec-844a-11c706cbg32f
+  namespace: activity-engine
 spec:
-  name: "test-activity"
-  inputs:
-    test: yeah
+  type: SCRIPT
