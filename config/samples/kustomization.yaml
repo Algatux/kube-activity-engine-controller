@@ -1,4 +1,5 @@
 ## Append samples of your project ##
 resources:
 - kube-activity-engine_v1beta1_activity.yaml
+- kube-activity-engine_v1beta1_activityworker.yaml
 # +kubebuilder:scaffold:manifestskustomizesamples

@@ -70,7 +70,7 @@ func (r *ActivityReconciler) Reconcile(ctx context.Context, req ctrl.Request) (c
 	var res ctrl.Result
 
 	var handler transitions.ActivityStateTransitionHandler
-	handler, err = state_machine.RetrieveTransitionHandler(activity, &r.Client)
+	handler, err = state_machine.RetrieveTransitionHandler(activity)
 	if err != nil {
 		var noHandlerErr *exceptions.NoHandlerError
 		if errors.As(err, &noHandlerErr) {
@@ -81,7 +81,7 @@ func (r *ActivityReconciler) Reconcile(ctx context.Context, req ctrl.Request) (c
 
 	ctrl.Log.Info("Handler selected", "handler", handler.Name())
 
-	res, err = handler.Change(activity)
+	res, err = handler.Change(ctx, r.Client, activity)
 	if err != nil {
 		return res, err
 	}

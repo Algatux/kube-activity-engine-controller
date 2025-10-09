@@ -1,0 +1,9 @@
+apiVersion: kube-activity-engine.algatux.dev/v1beta1
+kind: ActivityWorker
+metadata:
+  labels:
+    app.kubernetes.io/name: kubeactivityengine
+    app.kubernetes.io/managed-by: kustomize
+  name: activityworker-sample
+spec:
+  # TODO(user): Add fields here

@@ -122,7 +122,8 @@ spec:
                 - type
                 x-kubernetes-list-type: map
               workersStatus:
-                additionalProperties:
+                description: ActivityWorkerStatuses
+                items:
                   properties:
                     id:
                       type: string
@@ -132,8 +133,7 @@ spec:
                   - id
                   - status
                   type: object
-                description: ActivityWorkerStatuses
-                type: object
+                type: array
             type: object
         required:
         - spec

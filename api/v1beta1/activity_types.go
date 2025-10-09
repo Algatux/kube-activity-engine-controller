@@ -24,7 +24,7 @@ import (
 type ActivityInputs map[string]string
 type ActivityWorkersStatus map[string]ActivityWorkerStatus
 
-type ActivityWorkerStatus struct {
+type ActivityWorkerRefs struct {
 	Id     string                     `json:"id"`
 	Status states.ActivityWorkerState `json:"status"`
 }
@@ -70,7 +70,7 @@ type ActivityStatus struct {
 	Conditions []metav1.Condition `json:"conditions,omitempty"`
 
 	// ActivityWorkerStatuses
-	WorkersStatus ActivityWorkersStatus `json:"workersStatus,omitempty"`
+	WorkersStatus []ActivityWorkerRefs `json:"workersStatus,omitempty"`
 }
 
 // +kubebuilder:object:root=true

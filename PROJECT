@@ -18,4 +18,13 @@ resources:
   kind: Activity
   path: algatux.dev/kube-activity-engine/api/v1beta1
   version: v1beta1
+- api:
+    crdVersion: v1
+    namespaced: true
+  controller: true
+  domain: algatux.dev
+  group: kube-activity-engine
+  kind: ActivityWorker
+  path: algatux.dev/kube-activity-engine/api/v1beta1
+  version: v1beta1
 version: "3"
