@@ -1,4 +1,4 @@
-package transitions
+package activity_transition
 
 import (
 	"context"

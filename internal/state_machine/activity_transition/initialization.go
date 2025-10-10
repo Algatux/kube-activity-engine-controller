@@ -1,11 +1,15 @@
-package transitions
+package activity_transition
 
 import (
 	"context"
+	"time"
 
 	"algatux.dev/kube-activity-engine/api/v1beta1"
+	"algatux.dev/kube-activity-engine/api/v1beta1/states"
 	"github.com/google/uuid"
 	v2 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/meta"
+	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 )
@@ -36,31 +40,26 @@ func (h *InitializationConditionsHandler) Change(ctx context.Context, c client.C
 	if err != nil {
 		return reconcile.Result{}, err
 	}
-	//backoffLimit := int32(1)
-	//&v1.Job{
-	//	Spec: v1.JobSpec{
-	//		BackoffLimit: &backoffLimit,
-	//		Template: v2.PodTemplateSpec{
-	//			ObjectMeta: metav1.ObjectMeta{},
-	//			Spec: v2.PodSpec{
-	//				Containers: []v2.Container{
-	//					{
-	//						Name:    uuid.New().String(),
-	//						Image:   "bash:5.0",
-	//						Command: []string{"bash", "-c"},
-	//						Args:    []string{"echo done!"},
-	//						Env: []v2.EnvVar{
-	//							{Name: "TEST", Value: "FAKE"},
-	//						},
-	//						ImagePullPolicy: "IfNotPresent",
-	//					},
-	//				},
-	//			},
-	//		},
-	//	},
-	//}
 
-	return reconcile.Result{}, nil
+	meta.SetStatusCondition(
+		&activity.Status.Conditions,
+		v1.Condition{
+			Type:               states.Progressing.String(),
+			Status:             v1.ConditionTrue,
+			LastTransitionTime: v1.Now(),
+			Reason:             "initialized_activity",
+			Message:            "The Activity has been initialized",
+		},
+	)
+
+	activity.Status.WorkersStatus = []v1beta1.ActivityWorkerRefs{
+		{
+			Id:     worker.Name,
+			Status: states.READY,
+		},
+	}
+
+	return reconcile.Result{RequeueAfter: 5 * time.Second}, nil
 }
 
 func (h *InitializationConditionsHandler) Name() string {

@@ -18,7 +18,12 @@ package controller
 
 import (
 	"context"
+	"errors"
 
+	"algatux.dev/kube-activity-engine/internal/exceptions"
+	"algatux.dev/kube-activity-engine/internal/state_machine"
+	"algatux.dev/kube-activity-engine/internal/state_machine/activityworker_transition"
+	"github.com/go-logr/logr"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -44,12 +49,12 @@ type ActivityWorkerReconciler struct {
 // For more details, check Reconcile and its Result here:
 // - https://pkg.go.dev/sigs.k8s.io/controller-runtime@v0.22.1/pkg/reconcile
 func (r *ActivityWorkerReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
-	_ = logf.FromContext(ctx)
+	log := logf.FromContext(ctx)
 
 	worker := &v1beta1.ActivityWorker{}
 	err := r.Get(ctx, req.NamespacedName, worker)
 	if err != nil {
-		ctrl.Log.Error(err, "unable to fetch ActivityWorker")
+		log.Error(err, "unable to fetch ActivityWorker")
 		// we'll ignore not-found errors, since they can't be fixed by an immediate
 		// requeue (we'll need to wait for a new notification), and we can get them
 		// on deleted requests.
@@ -57,12 +62,32 @@ func (r *ActivityWorkerReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 		return ctrl.Result{}, client.IgnoreNotFound(err)
 	}
 
-	printActivityWorkerInfo(worker)
+	printActivityWorkerInfo(&log, worker)
 
-	return ctrl.Result{}, nil
+	var res ctrl.Result
+
+	var handler activityworker_transition.ActivityWorkerStateTransitionHandler
+	handler, err = state_machine.RetrieveTransitionHandlerForActivityWorker(worker)
+	if err != nil {
+		var noHandlerErr *exceptions.NoHandlerError
+		if errors.As(err, &noHandlerErr) {
+			log.Info("No transition handler selectable")
+			return ctrl.Result{}, nil
+		}
+	}
+
+	log.Info("Handler selected", "handler", handler.Name())
+
+	res, err = handler.Change(ctx, r.Client, worker)
+	if err != nil {
+		return res, err
+	}
+
+	return res, r.Status().Update(ctx, worker)
+
 }
 
-func printActivityWorkerInfo(worker *v1beta1.ActivityWorker) {
+func printActivityWorkerInfo(logger *logr.Logger, worker *v1beta1.ActivityWorker) {
 	var lastCondition v1.Condition
 	if len(worker.Status.Conditions) > 0 {
 		lastCondition = worker.Status.Conditions[len(worker.Status.Conditions)-1]
@@ -70,7 +95,7 @@ func printActivityWorkerInfo(worker *v1beta1.ActivityWorker) {
 		lastCondition = v1.Condition{}
 	}
 
-	ctrl.Log.Info(
+	logger.Info(
 		"ActivityWorker",
 		"Name", worker.GetName(),
 		"Namespace", worker.Namespace,

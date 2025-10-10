@@ -22,7 +22,8 @@ import (
 
 	"algatux.dev/kube-activity-engine/internal/exceptions"
 	"algatux.dev/kube-activity-engine/internal/state_machine"
-	"algatux.dev/kube-activity-engine/internal/state_machine/transitions"
+	"algatux.dev/kube-activity-engine/internal/state_machine/activity_transition"
+	"github.com/go-logr/logr"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -52,12 +53,12 @@ type ActivityReconciler struct {
 // For more details, check Reconcile and its Result here:
 // - https://pkg.go.dev/sigs.k8s.io/controller-runtime@v0.22.1/pkg/reconcile
 func (r *ActivityReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
-	_ = logf.FromContext(ctx)
+	log := logf.FromContext(ctx)
 
 	activity := &v1beta1.Activity{}
 	err := r.Get(ctx, req.NamespacedName, activity)
 	if err != nil {
-		ctrl.Log.Error(err, "unable to fetch Activity")
+		log.Error(err, "unable to fetch Activity")
 		// we'll ignore not-found errors, since they can't be fixed by an immediate
 		// requeue (we'll need to wait for a new notification), and we can get them
 		// on deleted requests.
@@ -65,21 +66,21 @@ func (r *ActivityReconciler) Reconcile(ctx context.Context, req ctrl.Request) (c
 		return ctrl.Result{}, client.IgnoreNotFound(err)
 	}
 
-	printActivityInfo(activity)
+	printActivityInfo(log, activity)
 
 	var res ctrl.Result
 
-	var handler transitions.ActivityStateTransitionHandler
-	handler, err = state_machine.RetrieveTransitionHandler(activity)
+	var handler activity_transition.ActivityStateTransitionHandler
+	handler, err = state_machine.RetrieveTransitionHandlerForActivity(activity)
 	if err != nil {
 		var noHandlerErr *exceptions.NoHandlerError
 		if errors.As(err, &noHandlerErr) {
-			ctrl.Log.Info("No transition handler selectable")
+			log.Info("No transition handler selectable")
 			return ctrl.Result{}, nil
 		}
 	}
 
-	ctrl.Log.Info("Handler selected", "handler", handler.Name())
+	log.Info("Handler selected", "handler", handler.Name())
 
 	res, err = handler.Change(ctx, r.Client, activity)
 	if err != nil {
@@ -90,7 +91,7 @@ func (r *ActivityReconciler) Reconcile(ctx context.Context, req ctrl.Request) (c
 
 }
 
-func printActivityInfo(activity *v1beta1.Activity) {
+func printActivityInfo(log logr.Logger, activity *v1beta1.Activity) {
 	var lastCondition v1.Condition
 	if len(activity.Status.Conditions) > 0 {
 		lastCondition = activity.Status.Conditions[len(activity.Status.Conditions)-1]
@@ -98,7 +99,7 @@ func printActivityInfo(activity *v1beta1.Activity) {
 		lastCondition = v1.Condition{}
 	}
 
-	ctrl.Log.Info(
+	log.Info(
 		"Activity",
 		"Name", activity.GetName(),
 		"Type", activity.Spec.Type,

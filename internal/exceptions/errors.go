@@ -1,9 +1,7 @@
 package exceptions
 
-import "algatux.dev/kube-activity-engine/api/v1beta1"
-
 type NoHandlerError struct {
-	Resource v1beta1.Activity
+	Resource any
 	Err      error
 }
 
